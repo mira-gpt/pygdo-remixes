@@ -1,5 +1,6 @@
 """Decode and play one selected HVSC SID in the Dog process."""
 import asyncio
+from gdo.base.process_label import labeled_command
 import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -64,12 +65,13 @@ async def play_sid(relative, output, subtune=1):
         decoder = player = monitor = None
         try:
             decoder = await asyncio.create_subprocess_exec(
-                'sidplayfp', '-q', '-t180', f'-o{subtune}', f'-w{wav}', str(path),
+                *labeled_command(['sidplayfp', '-q', '-t180', f'-o{subtune}', f'-w{wav}', str(path)],
+                                 'dog-sid-decode', 'sid-music-decoder'),
                 stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
             player = await asyncio.create_subprocess_exec(
-                'ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error', '-re',
+                *labeled_command(['ffmpeg', '-nostdin', '-hide_banner', '-loglevel', 'error', '-re',
                 '-i', str(wav), '-vn', '-progress', 'pipe:1', '-nostats',
-                '-f', 'pulse', '-device', output, 'pygdo-sid',
+                '-f', 'pulse', '-device', output, 'pygdo-sid'], 'dog-sid-play', 'sid-music-playback'),
                 stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL)
             async def watch_decoder():
                 if await decoder.wait() and player.returncode is None:
